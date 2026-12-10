@@ -120,6 +120,8 @@
     border-radius: 999px;
     font-size: 0.8rem;
     font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .badge.ahead { background: var(--ahead-bg); color: var(--ahead); }
   .badge.behind { background: var(--behind-bg); color: var(--behind); }
@@ -150,6 +152,19 @@
   }
   .next-title { font-size: 1.15rem; font-weight: 800; color: var(--primary); }
   .next-meta { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+  .start-point-box {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .start-point-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
   .btn {
     border: none;
     border-radius: 10px;
@@ -327,7 +342,7 @@
   <div class="header-top">
     <div>
       <h1>📖 성서 읽기 계획표</h1>
-      <div class="subtitle">신세계역 66권 (1,189장) · iPhone · iPad · PC 지원</div>
+      <div class="subtitle">신세계역 66권 (1,189장)</div>
     </div>
     <span id="statusBadge" class="badge ontrack">계획대로 진행 중</span>
   </div>
@@ -355,6 +370,15 @@
         <div class="row-inline">
           <button class="btn btn-accent" onclick="completeNextChapters(1)">1장 완료 ✓</button>
           <button class="btn btn-primary" id="completeDailyBtn" onclick="completeDailyGoal()">오늘 권장량 완료</button>
+        </div>
+      </div>
+
+      <div class="start-point-box">
+        <div class="start-point-title">원하는 부분부터 시작하기</div>
+        <div class="row-inline">
+          <select id="startBookSelect" onchange="populateStartChapters()" style="flex:1; min-width:130px;"></select>
+          <select id="startChapterSelect" style="width:96px;"></select>
+          <button class="btn btn-outline btn-sm" onclick="applyStartChapter()">이 장부터 시작</button>
         </div>
       </div>
 
@@ -581,6 +605,55 @@ function getNextUnreadKeys(count = 1) {
     }
   }
   return res;
+}
+
+function populateStartSelectors() {
+  const bookSel = document.getElementById("startBookSelect");
+  if (!bookSel) return;
+  bookSel.innerHTML = BOOKS.map((b, bi) => `<option value="${bi}">${bi + 1}. ${b[0]} (${b[1]}장)</option>`).join("");
+  populateStartChapters();
+}
+
+function populateStartChapters() {
+  const bookSel = document.getElementById("startBookSelect");
+  const chSel = document.getElementById("startChapterSelect");
+  if (!bookSel || !chSel) return;
+  const bi = Number(bookSel.value) || 0;
+  const total = BOOKS[bi][1];
+  let opts = "";
+  for (let c = 1; c <= total; c++) {
+    opts += `<option value="${c}">${c}장</option>`;
+  }
+  chSel.innerHTML = opts;
+}
+
+function applyStartChapter() {
+  const bi = Number(document.getElementById("startBookSelect").value) || 0;
+  const targetCh = Number(document.getElementById("startChapterSelect").value) || 1;
+  const targetLabel = `${BOOKS[bi][0]} ${targetCh}장`;
+
+  if (!confirm(`${targetLabel}부터 읽도록 시작 지점을 설정할까요?\n(현재 진행 순서 기준으로 ${targetLabel} 이전 장들은 완료 처리되고 이후 장들은 미완료로 설정됩니다.)`)) {
+    return;
+  }
+
+  const ordered = getOrderedChapterKeys();
+  const targetKey = `${bi}-${targetCh}`;
+  const targetIdx = ordered.indexOf(targetKey);
+  if (targetIdx === -1) return;
+
+  const t = todayStr();
+  const nextReadMap = {};
+  ordered.forEach((k, idx) => {
+    if (idx < targetIdx) {
+      nextReadMap[k] = state.readMap[k] || t;
+    }
+  });
+  state.readMap = nextReadMap;
+  saveState();
+  updateDashboard();
+  if (document.getElementById("tab-books").classList.contains("active")) {
+    renderBooks(bi);
+  }
 }
 
 function completeNextChapters(count) {
@@ -894,6 +967,7 @@ function initSettingsUI() {
 }
 
 initSettingsUI();
+populateStartSelectors();
 updateDashboard();
 </script>
 </body>

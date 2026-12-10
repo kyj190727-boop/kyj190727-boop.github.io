@@ -573,7 +573,7 @@
       <input type="color" id="primaryColorPicker" value="#2563eb" onchange="changePrimaryColor(this.value)" style="height:42px; cursor:pointer;" />
 
       <label style="font-size:0.85rem; font-weight:600;">원본 기호 범례 메모</label>
-      <input type="text" id="symbolLegendInput" placeholder="예: * 시편/잠언 병행 읽기, † 주요 연대기 구분 등" onchange="saveLegend(this.value)" />
+      <input type="text" id="symbolLegendInput" placeholder="예: * 시편/잠언 병행 읽기, ◆ 주요 연대기 구분 등" onchange="saveLegend(this.value)" />
     </div>
 
     <div class="card">
@@ -678,14 +678,19 @@
     "요한 계시록 1-4","요한 계시록 5-9","요한 계시록 10-14","요한 계시록 15-18","요한 계시록 19-22"
   ];
 
+  function normalizeDiamondSymbol(str) {
+    return String(str || '').replace(/†/g, '◆');
+  }
+
   function parseLinesToItems(lines) {
-    return lines.map((line, index) => {
-      const symbolMatch = line.match(/([*†‡§※]+)\s*$/);
+    return lines.map((rawLine, index) => {
+      const line = normalizeDiamondSymbol(rawLine);
+      const symbolMatch = line.match(/([*◆‡§※]+)\s*$/);
       let symbol = '';
       let passage = line;
       if (symbolMatch) {
         symbol = symbolMatch[1];
-        passage = line.replace(/([*†‡§※]+)\s*$/, '').trim();
+        passage = line.replace(/([*◆‡§※]+)\s*$/, '').trim();
       }
       return {
         id: index + 1,
@@ -738,6 +743,12 @@
         const parsed = JSON.parse(saved);
         if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
           appState = { ...appState, ...parsed };
+          appState.symbolLegend = normalizeDiamondSymbol(appState.symbolLegend || '');
+          appState.items = appState.items.map(item => ({
+            ...item,
+            passage: normalizeDiamondSymbol(item.passage || ''),
+            symbol: normalizeDiamondSymbol(item.symbol || '')
+          }));
         }
       } catch (e) {}
     }
@@ -772,8 +783,9 @@
   }
 
   function saveLegend(val) {
-    appState.symbolLegend = val;
+    appState.symbolLegend = normalizeDiamondSymbol(val);
     saveState();
+    applyThemeAndColors();
     updateDashboard();
     showToast('기호 안내가 저장되었습니다.');
   }
@@ -845,7 +857,7 @@
       }
       memoEl.textContent = appState.symbolLegend
         ? `기호 안내: ${appState.symbolLegend}`
-        : '완료 버튼을 누르면 오늘 날짜로 체크되고 다음 구간으로 자동 이동합니다.';
+        : '완료 버튼을 누르면 오늘 날짜로 체크되고 다음 구간이 자동으로 이동합니다.';
       btnEl.style.display = 'inline-flex';
     } else {
       orderEl.textContent = '축하합니다!';
@@ -1050,8 +1062,8 @@
     rows.forEach(row => {
       const id = Number(row.getAttribute('data-id'));
       const order = Number(row.querySelector('.edit-order').value) || 1;
-      const passage = row.querySelector('.edit-passage').value.trim();
-      const symbol = row.querySelector('.edit-symbol').value.trim();
+      const passage = normalizeDiamondSymbol(row.querySelector('.edit-passage').value.trim());
+      const symbol = normalizeDiamondSymbol(row.querySelector('.edit-symbol').value.trim());
       updatedMap.set(id, { order, passage, symbol });
     });
 
@@ -1110,6 +1122,12 @@
           throw new Error('올바른 백업 파일이 아닙니다.');
         }
         appState = { ...appState, ...parsed };
+        appState.symbolLegend = normalizeDiamondSymbol(appState.symbolLegend || '');
+        appState.items = appState.items.map(item => ({
+          ...item,
+          passage: normalizeDiamondSymbol(item.passage || ''),
+          symbol: normalizeDiamondSymbol(item.symbol || '')
+        }));
         saveState();
         applyThemeAndColors();
         renderAll();
